@@ -193,10 +193,11 @@ public class ContentMetadataPlugin : IDboAccessSqlServerConnectedPlugin, Tellige
 
     #region IPluginGroup Members
 
+    // RestApi is deliberately not in this group. REST can expose metadata outside the site, so it is a
+    // separate plugin that administrators enable only when they need it.
     public IEnumerable<Type> Plugins => new[]
     {
         typeof (WidgetApi),
-        typeof (RestApi),
         typeof (InProcessApi)
     };
 

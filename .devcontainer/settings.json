@@ -22,7 +22,8 @@
   "PluginEnablement": {
     "Telligent.Evolution.Infra.Connector.InfraPlugin, Telligent.Evolution.Infra.Connector": true,
     "Telligent.Evolution.Platform.Core.Email.SMTPEmailProvider, Telligent.Evolution.Platform": true,
-    "ContentMetadata.Plugins.ContentMetadataPlugin, ContentMetadata": true
+    "ContentMetadata.Plugins.ContentMetadataPlugin, ContentMetadata": true,
+    "ContentMetadata.Api.RestApi, ContentMetadata": true
   },
   "PluginConfiguration": {
     "Telligent.Evolution.Infra.Connector.InfraPlugin, Telligent.Evolution.Infra.Connector:host": "http://infra:8080",

@@ -28,6 +28,8 @@ dotnet add package TelligentContentMetadata
 
 Deploy `ContentMetadata.dll` with your other plugins, then enable **ContentMetadata Plugin** in Administration. On install, the plugin creates its `Metadata` table in its own SQL Server schema.
 
+The REST API is a separate plugin, **ContentMetadata REST API**, which is off until you enable it. See [REST API](#rest-api).
+
 ## Configuration
 
 | Option | Default | What it does |
@@ -150,7 +152,9 @@ Values are returned as stored. Encode them before output (for example with `$cor
 
 ## REST API
 
-Endpoints are under `/api.ashx/v2/`. Add `.json` or `.xml` to choose the response format. Each response has `Data` and `Errors`; a missing key returns `Content Metadata Not Found.` in `Errors`.
+The REST endpoints come from their own plugin, **ContentMetadata REST API**, so you can leave them off while still using the in-process and widget APIs. Enable it in Administration only if REST callers need metadata; it also needs **ContentMetadata Plugin** enabled. Sites upgrading from an earlier 14.x release must enable it to keep using the endpoints.
+
+Endpoints are under `/api/v2/`. Add `.json` or `.xml` to choose the response format. Each response has `Data` and `Errors`; a missing key returns `Content Metadata Not Found.` in `Errors`.
 
 | Method | Endpoint | Parameters | Returns |
 | --- | --- | --- | --- |
@@ -163,7 +167,7 @@ Parameters can be sent in the query string or, for POST and DELETE, as form fiel
 
 ```sh
 curl -H "Rest-User-Token: <token>" \
-  "https://community.example.com/api.ashx/v2/metadata/3f2b...e1.json?Key=MyKey"
+  "https://community.example.com/api/v2/metadata/3f2b...e1.json?Key=MyKey"
 ```
 
 ### Scopes
@@ -180,7 +184,7 @@ Use keys made of letters, digits and underscores if you enable search; other cha
 
 ContentMetadata stores and returns whatever it is given. It does not check whether the caller can see or edit the content that a `ContentId` points to. Design your integration with that in mind:
 
-* **REST:** anyone with the read scope can read metadata for any content ID, including content in private groups, and `findmetadata` can reveal which content IDs hold a value. Anyone with the modify scope can change or delete metadata on any content. Only grant these scopes to trusted callers, and don't store anything sensitive if untrusted users can reach the endpoints.
+* **REST:** the endpoints exist only while **ContentMetadata REST API** is enabled, so leave it off if nothing needs them. Once enabled, anyone with the read scope can read metadata for any content ID, including content in private groups, and `findmetadata` can reveal which content IDs hold a value. Anyone with the modify scope can change or delete metadata on any content. Only grant these scopes to trusted callers, and don't store anything sensitive if untrusted users can reach the endpoints.
 * **Widgets and plugins:** your code decides who can do what. Before you call `Set` or `Delete` with an ID from the request, check that the accessing user may edit that content, and HTML-encode values before rendering them.
 * **Content type:** `ContentTypeId` is stored as supplied and isn't checked against the content, so don't rely on it alone for security decisions.
 * **Search:** indexed metadata can be searched by anyone who can see the content.
