@@ -2,9 +2,11 @@
 using System.Collections.Generic;
 using System.Linq;
 using System.Xml.Serialization;
+using ContentMetadata.Plugins;
 using Telligent.Evolution.Extensibility;
 using Telligent.Evolution.Extensibility.Api.Version1;
 using Telligent.Evolution.Extensibility.Rest.Version2;
+using Telligent.Evolution.Extensibility.Version1;
 using HttpMethod = Telligent.Evolution.Extensibility.Rest.Version2.HttpMethod;
 
 namespace ContentMetadata.Api;
@@ -27,7 +29,7 @@ public class RestApi : IRestEndpoints, IRestScopeGroups
 		ScopeEntityAssignments = new List<RestScopeEntityAssignment> { new(ScopeGroupId, ScopeEntityId) }
 	};
 
-	public string Description => "Allows access to IContent MetaData from widgets.";
+	public string Description => "Exposes ContentMetadata through REST endpoints. Enable it only if REST callers need metadata: it is separate from ContentMetadata Plugin so it can be left off, and needs that plugin enabled to work.";
 
 	public string Name => "ContentMetadata REST API";
 
@@ -39,154 +41,124 @@ public class RestApi : IRestEndpoints, IRestScopeGroups
 	{
 		#region GET
 
-		controller.Add(2, "metadata/{ContentId}", HttpMethod.Get, req =>
+		controller.Add(2, "metadata/{ContentId}", HttpMethod.Get, req => Handle(response =>
 		{
-			var response = new RestResponse { Name = "ContentMetadata" };
+			var param = req.PathParameters["ContentId"];
+			if (param == null || !Guid.TryParse(param.ToString(), out var contentId))
+				throw new ArgumentException("ContentId is required.");
 
-			try
+			var key = GetParameter(req, "Key") ?? string.Empty;
+
+			if (!string.IsNullOrEmpty(key))
 			{
-				var param = req.PathParameters["ContentId"];
-				if (param == null || !Guid.TryParse(param.ToString(), out var contentId))
-					throw new ArgumentException("ContentId is required.");
-
-				var key = GetParameter(req, "Key") ?? string.Empty;
-
-				if (!string.IsNullOrEmpty(key))
-				{
-					var item = Apis.Get<IContentMetadataApi>().Get(contentId, key);
-					if (string.IsNullOrEmpty(item.Value))
-					{
-						response.Errors = new[] { "Content Metadata Not Found." };
-					}
-					else
-					{
-						response.Data = new RestContentMetadata(item);
-					}
-				}
+				var item = Apis.Get<IContentMetadataApi>().Get(contentId, key);
+				if (string.IsNullOrEmpty(item.Value))
+					response.Errors = ["Content Metadata Not Found."];
 				else
-				{
-					var items = Apis.Get<IContentMetadataApi>().List(contentId);
-					response.Data = items.Select(x => new RestContentMetadata(x)).ToList();
-				}
+					response.Data = new RestContentMetadata(item);
 			}
-			catch (Exception ex)
+			else
 			{
-				response.Errors = ToErrors(ex);
+				var items = Apis.Get<IContentMetadataApi>().List(contentId);
+				response.Data = items.Select(x => new RestContentMetadata(x)).ToList();
 			}
-			return response;
-		}, Scoped());
+		}), Scoped());
 
-		controller.Add(2, "findmetadata/{Key}", HttpMethod.Get, req =>
+		controller.Add(2, "findmetadata/{Key}", HttpMethod.Get, req => Handle(response =>
 		{
-			var response = new RestResponse { Name = "ContentMetadata" };
+			var dataKey = req.PathParameters["Key"]?.ToString() ?? string.Empty;
+			if (string.IsNullOrEmpty(dataKey))
+				throw new ArgumentException("Key is required");
 
-			try
+			var dataValue = GetParameter(req, "Value") ?? string.Empty;
+			if (string.IsNullOrEmpty(dataValue))
+				throw new ArgumentException("Value is required");
+
+			Guid.TryParse(GetParameter(req, "ContentTypeId") ?? string.Empty, out var contentTypeId);
+
+			if (contentTypeId != Guid.Empty)
 			{
-				var dataKey = req.PathParameters["Key"].ToString() ?? string.Empty;
-				if (string.IsNullOrEmpty(dataKey))
-					throw new ArgumentException("Key is required");
-
-				var dataValue = GetParameter(req, "Value") ?? string.Empty;
-				if (string.IsNullOrEmpty(dataValue))
-					throw new ArgumentException("Value is required");
-
-				Guid.TryParse(GetParameter(req, "ContentTypeId") ?? string.Empty, out var contentTypeId);
-
-				if (!string.IsNullOrEmpty(dataKey) && !string.IsNullOrEmpty(dataValue) && contentTypeId != Guid.Empty)
-				{
-					var item = Apis.Get<IContentMetadataApi>().Get(contentTypeId, dataKey, dataValue);
-					if (string.IsNullOrEmpty(item.Value))
-					{
-						response.Errors = new[] { "Content Metadata Not Found." };
-					}
-					else
-					{
-						response.Data = new RestContentMetadata(item);
-					}
-				}
-				else 
-				{
-					var items = Apis.Get<IContentMetadataApi>().List(dataKey, dataValue);
-					response.Data = items.Select(x => new RestContentMetadata(x)).ToList(); 
-				}
-					
-
+				var item = Apis.Get<IContentMetadataApi>().Get(contentTypeId, dataKey, dataValue);
+				if (string.IsNullOrEmpty(item.Value))
+					response.Errors = ["Content Metadata Not Found."];
+				else
+					response.Data = new RestContentMetadata(item);
 			}
-			catch (Exception ex)
+			else
 			{
-				response.Errors = ToErrors(ex);
+				var items = Apis.Get<IContentMetadataApi>().List(dataKey, dataValue);
+				response.Data = items.Select(x => new RestContentMetadata(x)).ToList();
 			}
-
-			return response;
-		}, Scoped());
-
+		}), Scoped());
 
 		#endregion
 
 		#region POST
 
-		controller.Add(2, "metadata", HttpMethod.Post, req =>
+		controller.Add(2, "metadata", HttpMethod.Post, req => Handle(response =>
 		{
-			var response = new RestResponse { Name = "ContentMetadata" };
+			if (!Guid.TryParse(GetParameter(req, "ContentId") ?? string.Empty, out var contentId))
+				throw new ArgumentException("ContentId is required.");
 
-			try
-			{
-				if (!Guid.TryParse(GetParameter(req, "ContentId") ?? string.Empty, out var contentId))
-					throw new ArgumentException("ContentId is required.");
+			if (!Guid.TryParse(GetParameter(req, "ContentTypeId") ?? string.Empty, out var contentTypeId))
+				throw new ArgumentException("ContentTypeId is required.");
 
-				if (!Guid.TryParse(GetParameter(req, "ContentTypeId") ?? string.Empty, out var contentTypeId))
-					throw new ArgumentException("ContentTypeId is required.");
+			var key = GetParameter(req, "Key") ?? string.Empty;
+			if (string.IsNullOrEmpty(key))
+				throw new ArgumentException("Key is required.");
 
-				var key = GetParameter(req, "Key") ?? string.Empty;
-				if (string.IsNullOrEmpty(key))
-					throw new ArgumentException("Key is required.");
+			var value = GetParameter(req, "Value") ?? string.Empty;
+			if (string.IsNullOrEmpty(value))
+				throw new ArgumentException("Value is required.");
 
-				var value = GetParameter(req, "Value") ?? string.Empty;
-				if (string.IsNullOrEmpty(value))
-					throw new ArgumentException("Value is required.");
-
-
-				var item = Apis.Get<IContentMetadataApi>().Set(contentId, contentTypeId, key, value);
-
-				response.Data = new RestContentMetadata(item);
-			}
-			catch (Exception ex)
-			{
-				response.Errors = ToErrors(ex);
-			}
-
-			return response;
-		}, Scoped());
-
+			var item = Apis.Get<IContentMetadataApi>().Set(contentId, contentTypeId, key, value);
+			response.Data = new RestContentMetadata(item);
+		}), Scoped());
 
 		#endregion
 
 		#region DELETE
 
-		controller.Add(2, "metadata", HttpMethod.Delete, req =>
+		controller.Add(2, "metadata", HttpMethod.Delete, req => Handle(response =>
 		{
-			var response = new RestResponse { Name = "ContentMetadata" };
+			if (!Guid.TryParse(GetParameter(req, "ContentId") ?? string.Empty, out var contentId))
+				throw new ArgumentException("ContentId is required.");
 
-			try
-			{
-				if (!Guid.TryParse(GetParameter(req, "ContentId") ?? string.Empty, out var contentId))
-					throw new ArgumentException("ContentId is required.");
+			var key = GetParameter(req, "Key") ?? string.Empty;
+			if (string.IsNullOrEmpty(key))
+				throw new ArgumentException("Key is required.");
 
-				var key = GetParameter(req, "Key") ?? string.Empty;
-				if (string.IsNullOrEmpty(key))
-					throw new ArgumentException("Key is required.");
-
-				Apis.Get<IContentMetadataApi>().Delete(contentId, key);
-			}
-			catch (Exception ex)
-			{
-				response.Errors = ToErrors(ex);
-			}
-
-			return response;
-		}, Scoped());
+			Apis.Get<IContentMetadataApi>().Delete(contentId, key);
+		}), Scoped());
 
 		#endregion
+	}
+
+	/// <summary>
+	/// Runs an endpoint handler. The REST plugin is enabled separately from ContentMetadata Plugin, which
+	/// provides the in-process API and the database connection, so requests are refused with a clear
+	/// message while that plugin is disabled.
+	/// </summary>
+	private static RestResponse Handle(Action<RestResponse> handler)
+	{
+		var response = new RestResponse { Name = "ContentMetadata" };
+
+		if (!PluginManager.Get<ContentMetadataPlugin>().Any())
+		{
+			response.Errors = ["ContentMetadata is not available because ContentMetadata Plugin is disabled."];
+			return response;
+		}
+
+		try
+		{
+			handler(response);
+		}
+		catch (Exception ex)
+		{
+			response.Errors = ToErrors(ex);
+		}
+
+		return response;
 	}
 
 	/// <summary>

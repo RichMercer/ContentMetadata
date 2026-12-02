@@ -227,6 +227,7 @@
   <div class="head"><h2 id="install-h">Install</h2><span class="label">Step 1 of 3</span></div>
   <div class="prose">
     <p>Add the package, deploy <code>ContentMetadata.dll</code> with your other plugins, then enable <strong>ContentMetadata Plugin</strong> in Administration. On install, the plugin creates its <code>Metadata</code> table in its own SQL Server schema.</p>
+    <p>The REST API is a separate plugin, <strong>ContentMetadata REST API</strong>, which is off until you enable it. See <a href="#rest">REST API</a>.</p>
   </div>
   <div class="code"><div class="bar"><p class="label">Shell</p><button type="button">Copy</button></div><pre>dotnet add package TelligentContentMetadata</pre></div>
   <div class="table-wrap">
@@ -350,7 +351,8 @@ $metadata_v1_content.Delete($contentId)           <span class="c">## Delete ever
 <section class="panel" id="rest" aria-labelledby="rest-h">
   <div class="head"><h2 id="rest-h">REST API</h2></div>
   <div class="prose">
-    <p>Endpoints are under <code>/api.ashx/v2/</code>; add <code>.json</code> or <code>.xml</code> to choose the format. Each response has <code>Data</code> and <code>Errors</code>. Parameters go in the query string or, for POST and DELETE, in form fields.</p>
+    <p>The endpoints come from their own plugin, <strong>ContentMetadata REST API</strong>, so you can leave them off while still using the in-process and widget APIs. Enable it in Administration only if REST callers need metadata; it also needs <strong>ContentMetadata Plugin</strong> enabled. Sites upgrading from an earlier 14.x release must enable it to keep using the endpoints.</p>
+    <p>Endpoints are under <code>/api/v2/</code>; add <code>.json</code> or <code>.xml</code> to choose the format. Each response has <code>Data</code> and <code>Errors</code>. Parameters go in the query string or, for POST and DELETE, in form fields.</p>
   </div>
   <div class="table-wrap">
     <table>
@@ -364,7 +366,7 @@ $metadata_v1_content.Delete($contentId)           <span class="c">## Delete ever
     </table>
   </div>
   <div class="code"><div class="bar"><p class="label">Shell</p><button type="button">Copy</button></div><pre>curl -H "Rest-User-Token: &lt;token&gt;" \
-  "https://community.example.com/api.ashx/v2/metadata/&lt;ContentId&gt;.json?Key=MyKey"</pre></div>
+  "https://community.example.com/api/v2/metadata/&lt;ContentId&gt;.json?Key=MyKey"</pre></div>
   <h3>Scopes</h3>
   <div class="prose">
     <p>Verint Community 14 only lets a caller use endpoints whose scopes it has been granted. These endpoints are in the <strong>Content Metadata</strong> scope group: <code>contentmetadata.metadata.readonly</code> for GET and the matching modify scope for POST and DELETE. Grant them only to the API keys, OAuth clients and widgets that need them.</p>
@@ -390,7 +392,7 @@ $metadata_v1_content.Delete($contentId)           <span class="c">## Delete ever
   </div>
   <div class="prose">
     <ul>
-      <li><strong>REST:</strong> the read scope allows reading metadata for any content ID, including content in private groups, and <code>findmetadata</code> can reveal which content IDs hold a value. The modify scope allows changing or deleting metadata on any content. Grant these scopes only to trusted callers, and don't store anything sensitive if untrusted users can reach the endpoints.</li>
+      <li><strong>REST:</strong> the endpoints exist only while <strong>ContentMetadata REST API</strong> is enabled, so leave it off if nothing needs them. Once enabled, the read scope allows reading metadata for any content ID, including content in private groups, and <code>findmetadata</code> can reveal which content IDs hold a value. The modify scope allows changing or deleting metadata on any content. Grant these scopes only to trusted callers, and don't store anything sensitive if untrusted users can reach the endpoints.</li>
       <li><strong>Widgets and plugins:</strong> your code decides who can do what. Before calling <code>Set</code> or <code>Delete</code> with an ID from the request, check that the accessing user may edit that content. HTML-encode values before rendering them.</li>
       <li><strong>Content type:</strong> <code>ContentTypeId</code> is stored as supplied and isn't checked against the content, so don't rely on it alone.</li>
       <li><strong>Search:</strong> indexed metadata can be searched by anyone who can see the content.</li>
